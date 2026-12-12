@@ -40,11 +40,11 @@
     "url": "https://github.com/hungnb94/bitbucket-cli/issues"
   },
   "dependencies": {
-    "@inquirer/prompts": "^8.8.0",
+    "@inquirer/prompts": "^9.0.0",
     "axios": "^1.7.0",
     "chalk": "^6.0.1",
     "commander": "^15.1.0",
-    "conf": "^15.1.0",
+    "conf": "^16.0.0",
     "ora": "^10.0.0"
   },
   "devDependencies": {
