@@ -77,3 +77,18 @@ describe('resolveBase', () => {
     expect(vc.resolveBase(null, '1.0.0')).toBe('1.0.0')
   })
 })
+
+describe('cargoWorkspaceVersion', () => {
+  it('reads the workspace version, not a dependency or crate version', () => {
+    const toml = '[package]\nversion = "0.0.0"\n\n[workspace.package]\nedition = "2024"\nversion = "2.0.0"\n\n[workspace.dependencies]\nversion = "9.9.9"\n'
+    expect(vc.cargoWorkspaceVersion(toml)).toBe('2.0.0')
+  })
+
+  it('reads the section when it ends the file', () => {
+    expect(vc.cargoWorkspaceVersion('[workspace.package]\nversion = "2.1.0"')).toBe('2.1.0')
+  })
+
+  it('finds nothing without a workspace version', () => {
+    expect(vc.cargoWorkspaceVersion('[workspace]\nmembers = []\n')).toBeUndefined()
+  })
+})

@@ -7,12 +7,12 @@
 // Conventional Commits title, body, and labels.
 //
 // Usage (CI):
-//   node scripts/version-check.mjs --base-root . --pr-package pr/package.json \
+//   node scripts/version-check.mjs --base-root . --pr-root pr \
 //     --report-file report.md
 // PR metadata comes from the PR_TITLE, PR_BODY, and PR_LABELS env vars.
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -170,8 +170,15 @@ export function resolveBase(tagVersion, baseBranchVersion) {
   return candidates.sort(compareSemver).at(-1)
 }
 
-function readVersion(path) {
-  return JSON.parse(readFileSync(path, 'utf8')).version
+export function cargoWorkspaceVersion(toml) {
+  const section = /^\[workspace\.package\]\s*$([\s\S]*?)(?=^\[|(?![\s\S]))/m.exec(toml)?.[1] ?? ''
+  return /^version\s*=\s*"([^"]*)"/m.exec(section)?.[1]
+}
+
+export function readVersion(root) {
+  const packageJson = join(root, 'package.json')
+  if (existsSync(packageJson)) return JSON.parse(readFileSync(packageJson, 'utf8')).version
+  return cargoWorkspaceVersion(readFileSync(join(root, 'Cargo.toml'), 'utf8'))
 }
 
 function parseArgs(argv) {
@@ -188,8 +195,8 @@ function main() {
 
   try {
     const tags = execFileSync('git', ['tag', '-l'], { cwd: baseRoot, encoding: 'utf8' }).split('\n')
-    const base = resolveBase(latestTagVersion(tags), readVersion(join(baseRoot, 'package.json')))
-    const version = readVersion(resolve(args['pr-package'] ?? join(baseRoot, 'package.json')))
+    const base = resolveBase(latestTagVersion(tags), readVersion(baseRoot))
+    const version = readVersion(resolve(args['pr-root'] ?? baseRoot))
     const suggestion = suggestBump({
       title: process.env.PR_TITLE ?? '',
       body: process.env.PR_BODY ?? '',
