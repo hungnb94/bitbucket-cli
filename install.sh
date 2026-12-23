@@ -111,7 +111,7 @@ add_to_path() {
 
 warn_about_npm_copies() {
   local copy
-  type -aP bitbucket 2>/dev/null | sort -u | while IFS= read -r copy; do
+  { type -aP bitbucket 2>/dev/null || true; } | sort -u | while IFS= read -r copy; do
     case "$(readlink "$copy")" in
       *"$NPM_PACKAGE"*)
         say "An older npm copy is still at $copy. Remove it with:"

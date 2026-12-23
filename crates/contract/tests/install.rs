@@ -74,12 +74,16 @@ impl Machine {
             );
     }
 
+    /// Leaves out folders with a `bitbucket`, so results do not depend on this computer.
     fn path(&self) -> String {
-        format!(
-            "{}:{}",
-            self.stubs.path().display(),
-            std::env::var("PATH").unwrap()
-        )
+        let inherited = std::env::var_os("PATH").unwrap();
+        let clean = std::env::split_paths(&inherited)
+            .filter(|folder| std::fs::symlink_metadata(folder.join("bitbucket")).is_err());
+        let folders = std::iter::once(self.stubs.path().to_owned()).chain(clean);
+        std::env::join_paths(folders)
+            .unwrap()
+            .into_string()
+            .unwrap()
     }
 
     fn command(&self, program: &str) -> Command {

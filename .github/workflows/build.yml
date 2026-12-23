@@ -60,7 +60,7 @@ jobs:
           fi
 
       - name: Run contract and installer tests against this binary
-        run: cargo test --locked --package contract
+        run: cargo test --locked --package contract --no-fail-fast
 
       - name: Name the binary for the release
         run: cp "$BITBUCKET_BIN" "bitbucket-${TARGET}"
