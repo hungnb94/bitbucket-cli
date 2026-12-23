@@ -1,4 +1,5 @@
 import axios, { type AxiosError } from 'axios'
+import { apiBaseUrl } from '../api/baseUrl.js'
 
 export type UserInfo = {
   username: string
@@ -18,7 +19,7 @@ export function buildBasicAuth(email: string, apiToken: string): string {
 
 async function fetchUser(email: string, apiToken: string): Promise<BitbucketUserResponse> {
   const response = await axios.get<BitbucketUserResponse>(
-    'https://api.bitbucket.org/2.0/user',
+    `${apiBaseUrl()}/user`,
     {
       headers: { Authorization: buildBasicAuth(email, apiToken) },
       timeout: 10000,
