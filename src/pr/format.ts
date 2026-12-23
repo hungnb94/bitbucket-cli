@@ -65,6 +65,11 @@ export function formatPrList(prs: PullRequest[]): string {
   return [header, separator, ...rows].join('\n')
 }
 
+function formatApprovals(names?: string[]): string {
+  if (!names) return '(unknown)'
+  return names.length > 0 ? names.join(', ') : '(none)'
+}
+
 export function formatPrView(pr: PullRequest, diffStat: DiffStat): string {
   const lines: string[] = [
     '',
@@ -72,6 +77,7 @@ export function formatPrView(pr: PullRequest, diffStat: DiffStat): string {
     '  ' + '─'.repeat(Math.min(60, pr.title.length + 8)),
     `  Author:     ${pr.authorName}`,
     `  Reviewers:  ${pr.reviewerNames.length > 0 ? pr.reviewerNames.join(', ') : '(none)'}`,
+    `  Approved:   ${formatApprovals(pr.approvedByNames)}`,
     `  Status:     ${colorState(pr.state)}`,
     `  Branch:     ${pr.sourceBranch} → ${pr.destBranch}`,
     `  Changes:    +${diffStat.additions} -${diffStat.deletions}  ·  ${diffStat.filesChanged} file${diffStat.filesChanged !== 1 ? 's' : ''}`,

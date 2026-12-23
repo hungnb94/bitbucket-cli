@@ -119,6 +119,20 @@ describe('getPullRequest', () => {
     expect(mockGet).toHaveBeenCalledWith('/repositories/myworkspace/myrepo/pullrequests/42')
   })
 
+  it('maps only the participants who approved', async () => {
+    const participants = [
+      { user: { display_name: 'minh' }, approved: true },
+      { user: { display_name: 'an' }, approved: false },
+    ]
+    mockGet.mockResolvedValue({ data: { ...BITBUCKET_PR, participants } })
+    expect((await getPullRequest(WS, REPO, 42)).approvedByNames).toEqual(['minh'])
+  })
+
+  it('leaves approvals undefined when participants is missing', async () => {
+    mockGet.mockResolvedValue({ data: BITBUCKET_PR })
+    expect((await getPullRequest(WS, REPO, 42)).approvedByNames).toBeUndefined()
+  })
+
   it('throws "PR #42 not found." on 404', async () => {
     mockGet.mockRejectedValue(makeAxiosError(404))
     await expect(getPullRequest(WS, REPO, 42)).rejects.toThrow('PR #42 not found.')

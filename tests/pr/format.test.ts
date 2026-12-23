@@ -83,6 +83,21 @@ describe('formatPrView', () => {
     const pr = { ...MOCK_PR, reviewerNames: [] }
     expect(formatPrView(pr, MOCK_DIFFSTAT)).toContain('(none)')
   })
+
+  it('lists who approved', () => {
+    const pr = { ...MOCK_PR, approvedByNames: ['minh', 'an'] }
+    expect(formatPrView(pr, MOCK_DIFFSTAT)).toContain('  Approved:   minh, an\n')
+  })
+
+  it('shows "(none)" when nobody approved', () => {
+    const pr = { ...MOCK_PR, approvedByNames: [] }
+    expect(formatPrView(pr, MOCK_DIFFSTAT)).toContain('  Approved:   (none)\n')
+  })
+
+  it('shows "(unknown)" when the API sent no participants', () => {
+    const pr = { ...MOCK_PR, approvedByNames: undefined }
+    expect(formatPrView(pr, MOCK_DIFFSTAT)).toContain('  Approved:   (unknown)\n')
+  })
 })
 
 describe('formatDiff', () => {

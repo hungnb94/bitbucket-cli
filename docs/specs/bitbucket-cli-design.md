@@ -123,7 +123,7 @@ Flags:
 
 ### `bitbucket pr view <id>`
 
-Displays: title, description, author, reviewers, status, additions/deletions, changed files count.
+Displays: title, description, author, reviewers, who approved, status, additions/deletions, changed files count.
 
 ### `bitbucket pr diff <id>`
 

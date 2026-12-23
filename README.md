@@ -118,7 +118,8 @@ Options:
 $ bitbucket pr view 42
 ```
 
-Shows PR details including title, state, author, reviewers, and changed files.
+Shows PR details including title, state, author, reviewers, who approved, and changed files.
+`Approved: (none)` means nobody approved yet; `(unknown)` means Bitbucket did not send the approvals.
 
 ### Diff
 
