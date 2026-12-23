@@ -13,6 +13,7 @@ type BitbucketPRResponse = {
   updated_on: string
   description: string
   reviewers: Array<{ display_name: string; uuid: string; account_id?: string }>
+  participants?: Array<{ user: { display_name: string }; approved: boolean }>
   source: { branch: { name: string } }
   destination: { branch: { name: string } }
   close_source_branch: boolean
@@ -36,6 +37,7 @@ function toPullRequest(data: BitbucketPRResponse): PullRequest {
     reviewerNames: (data.reviewers ?? []).map((r) => r.display_name),
     reviewerUuids: (data.reviewers ?? []).map((r) => r.uuid),
     reviewerAccountIds: (data.reviewers ?? []).map((r) => r.account_id),
+    approvedByNames: data.participants?.filter((p) => p.approved).map((p) => p.user.display_name),
     closeSourceBranch: data.close_source_branch ?? false,
     sourceBranch: data.source.branch.name,
     destBranch: data.destination.branch.name,

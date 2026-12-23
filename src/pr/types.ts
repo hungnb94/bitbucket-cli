@@ -10,6 +10,7 @@ export type PullRequest = {
   reviewerNames: string[]
   reviewerUuids: string[]
   reviewerAccountIds: Array<string | undefined>
+  approvedByNames?: string[]
   closeSourceBranch: boolean
   sourceBranch: string
   destBranch: string
