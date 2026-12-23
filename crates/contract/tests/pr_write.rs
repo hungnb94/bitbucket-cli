@@ -44,6 +44,8 @@ fn approve_and_decline_with_yes_send_one_request() {
             .assert_ok("")
             .assert_status(&format!("✔ PR #42 {done}"));
         assert_eq!(sandbox.api.request_lines(), [line]);
+        let length = sandbox.api.requests()[0].content_length.clone();
+        assert_eq!(length.as_deref(), Some("0"));
         sandbox
             .run(&["pr", command, "7", "-y"])
             .assert_fails(&format!(

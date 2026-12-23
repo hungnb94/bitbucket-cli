@@ -22,6 +22,7 @@ pub struct Request {
     pub path: String,
     pub query: Vec<(String, String)>,
     pub authorization: Option<String>,
+    pub content_length: Option<String>,
     pub body: Option<Value>,
 }
 
@@ -142,6 +143,7 @@ fn read_request(stream: &TcpStream) -> Option<Request> {
             .map(|(key, value)| (decode(key), decode(value)))
             .collect(),
         authorization: headers.remove("authorization"),
+        content_length: headers.remove("content-length"),
         body: serde_json::from_slice(&body).ok(),
     })
 }

@@ -101,7 +101,7 @@ impl Http {
             path.to_owned()
         };
         let request = Request::builder()
-            .method(method)
+            .method(&method)
             .uri(url)
             .header("authorization", &self.authorization)
             .header("accept", "application/json, text/plain, */*");
@@ -113,7 +113,8 @@ impl Http {
                     .body(json.to_string())
                     .map_err(invalid)?,
             ),
-            None => self.agent.run(request.body(()).map_err(invalid)?),
+            None if method == Method::GET => self.agent.run(request.body(()).map_err(invalid)?),
+            None => self.agent.run(request.body("").map_err(invalid)?),
         };
         read(response.map_err(classify)?)
     }
