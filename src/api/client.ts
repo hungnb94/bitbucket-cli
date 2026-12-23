@@ -1,7 +1,6 @@
 import axios, { type AxiosInstance, type AxiosError } from 'axios'
 import { getCredentials, buildBasicAuth } from '../auth/index.js'
-
-const BASE_URL = 'https://api.bitbucket.org/2.0'
+import { apiBaseUrl } from './baseUrl.js'
 
 export function buildClient(): AxiosInstance {
   const creds = getCredentials()
@@ -10,7 +9,7 @@ export function buildClient(): AxiosInstance {
     headers.Authorization = buildBasicAuth(creds.email, creds.apiToken)
   }
   return axios.create({
-    baseURL: BASE_URL,
+    baseURL: apiBaseUrl(),
     headers,
     timeout: 15000,
   })

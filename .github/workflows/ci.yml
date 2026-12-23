@@ -45,5 +45,10 @@ jobs:
       - name: Smoke test the CLI
         run: node dist/index.js --help
 
+      - name: Run contract tests against the built CLI
+        env:
+          BITBUCKET_BIN: ${{ github.workspace }}/dist/index.js
+        run: cargo test --locked -p contract
+
       - name: Check the published package contents
         run: npm pack --dry-run

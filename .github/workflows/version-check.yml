@@ -6,7 +6,8 @@ name: Version Check
 #
 # pull_request_target runs the base-branch copy of this workflow and script, so it
 # can comment on fork PRs. The PR head is never checked out or executed: only its
-# package.json is read as data with `git show`.
+# version file (package.json, or Cargo.toml when there is none) is read as data
+# with `git show`.
 
 on:
   pull_request_target:
@@ -44,13 +45,15 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Extract PR package.json
+      - name: Extract the PR version file
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
           mkdir -p "$RUNNER_TEMP/pr"
-          git show "FETCH_HEAD:package.json" > "$RUNNER_TEMP/pr/package.json"
+          manifest=package.json
+          git cat-file -e "FETCH_HEAD:${manifest}" 2>/dev/null || manifest=Cargo.toml
+          git show "FETCH_HEAD:${manifest}" > "$RUNNER_TEMP/pr/${manifest}"
 
       - name: Check version bump
         id: check
@@ -62,7 +65,7 @@ jobs:
         run: |
           node scripts/version-check.mjs \
             --base-root . \
-            --pr-package "$RUNNER_TEMP/pr/package.json" \
+            --pr-root "$RUNNER_TEMP/pr" \
             --report-file "$RUNNER_TEMP/version-report.md"
 
       - name: Update sticky PR comment

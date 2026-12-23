@@ -10,10 +10,9 @@
 // Usage (CI): node scripts/release-guard.mjs --since <sha> [--until <sha>]
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { nextVersion, suggestBump } from './version-check.mjs'
+import { nextVersion, readVersion, suggestBump } from './version-check.mjs'
 
 const BUMP_ORDER = ['patch', 'minor', 'major']
 
@@ -91,7 +90,7 @@ function main() {
     console.error('[ERROR] --since <sha> is required.')
     return 1
   }
-  const version = JSON.parse(readFileSync('package.json', 'utf8')).version
+  const version = readVersion('.')
   let changes
   try {
     // Look up labels only for commits whose title needs a release: one API call each.
