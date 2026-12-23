@@ -387,3 +387,16 @@ fn a_repeated_flag_keeps_the_last_value() {
         .assert_ok("  No pull requests found.\n");
     assert_eq!(sandbox.api.requests()[0].param("pagelen"), Some("7"));
 }
+
+#[test]
+fn version_prints_only_the_number() {
+    for flag in ["--version", "-V"] {
+        let outcome = Sandbox::new().run(&[flag]);
+        assert_eq!(outcome.code, Some(0));
+        let version = outcome.stdout.strip_suffix('\n').unwrap();
+        assert!(
+            version.split('.').all(|part| part.parse::<u32>().is_ok()),
+            "{version}"
+        );
+    }
+}

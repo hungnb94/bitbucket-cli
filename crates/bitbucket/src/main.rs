@@ -1,18 +1,20 @@
 mod cli;
 mod commands;
-#[allow(dead_code)]
 mod core;
-#[allow(dead_code)]
 mod shell;
 
-use clap::Parser;
+use clap::{Parser, error::ErrorKind};
 use cli::{Cli, Command};
-use shell::output::Exit;
+use shell::output::{Exit, print};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
+        Err(error) if error.kind() == ErrorKind::DisplayVersion => {
+            print(env!("CARGO_PKG_VERSION"));
+            return ExitCode::SUCCESS;
+        }
         Err(error) => {
             let _ = error.print();
             return ExitCode::from(u8::from(error.use_stderr()));
@@ -20,6 +22,7 @@ fn main() -> ExitCode {
     };
     let result = match cli.command {
         Command::Auth(command) => commands::auth::run(command),
+        Command::Pr(args) => commands::pr::run(args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

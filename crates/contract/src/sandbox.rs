@@ -2,8 +2,9 @@ use crate::FakeBitbucket;
 use rexpect::session::PtySession;
 use serde_json::{Value, json};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::sync::OnceLock;
 use tempfile::TempDir;
 
 const PROMPT_TIMEOUT_MS: u64 = 10_000;
@@ -94,8 +95,7 @@ impl Sandbox {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let binary = std::env::var("BITBUCKET_BIN").expect("set BITBUCKET_BIN to the CLI to test");
-        let mut command = Command::new(binary);
+        let mut command = Command::new(cli_binary());
         command
             .args(args)
             .current_dir(self.repo.path())
@@ -161,4 +161,27 @@ fn outcome(output: Output) -> Outcome {
         stdout: String::from_utf8(output.stdout).unwrap(),
         stderr: String::from_utf8(output.stderr).unwrap(),
     }
+}
+
+/// `BITBUCKET_BIN`, or a fresh debug build of this workspace.
+pub fn cli_binary() -> &'static Path {
+    static BINARY: OnceLock<PathBuf> = OnceLock::new();
+    BINARY.get_or_init(|| {
+        if let Some(path) = std::env::var_os("BITBUCKET_BIN") {
+            return path.into();
+        }
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let status = Command::new(env!("CARGO"))
+            .args(["build", "--quiet", "--package", "bitbucket"])
+            .current_dir(&workspace)
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "the CLI must build before it can be tested"
+        );
+        let target = std::env::var_os("CARGO_TARGET_DIR")
+            .map_or_else(|| workspace.join("target"), PathBuf::from);
+        target.join("debug/bitbucket").canonicalize().unwrap()
+    })
 }
