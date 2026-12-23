@@ -1,6 +1,7 @@
 use super::js_compat::{length, pad_end, take};
-use super::pull_request::{DiffStat, PullRequest};
+use super::pull_request::{DiffStat, Participant, PullRequest};
 use super::style::Style;
+use super::update::or_none;
 use jiff::Timestamp;
 
 const STATE_WIDTH: usize = 10;
@@ -72,6 +73,7 @@ pub fn view(pr: &PullRequest, stat: DiffStat, style: Style) -> String {
         ),
         format!("  Author:     {}", pr.author.display_name),
         format!("  Reviewers:  {reviewers}"),
+        format!("  Approved:   {}", approvals(pr.participants.as_deref())),
         format!("  Status:     {}", state(&pr.state, style)),
         format!(
             "  Branch:     {} → {}",
@@ -89,6 +91,18 @@ pub fn view(pr: &PullRequest, stat: DiffStat, style: Style) -> String {
         lines.push(String::new());
     }
     lines.join("\n")
+}
+
+fn approvals(participants: Option<&[Participant]>) -> String {
+    let Some(participants) = participants else {
+        return "(unknown)".into();
+    };
+    let names: Vec<&str> = participants
+        .iter()
+        .filter(|participant| participant.approved)
+        .map(|participant| participant.user.display_name.as_str())
+        .collect();
+    or_none(&names.join(", ")).to_owned()
 }
 
 pub fn diff(text: &str, style: Style) -> String {
@@ -203,5 +217,19 @@ mod tests {
         let mut pr = sample("T");
         pr.description = " \n".into();
         assert!(!view(&pr, DiffStat::default(), PLAIN).contains("Description:"));
+    }
+
+    #[test]
+    fn approvals_tell_nobody_apart_from_unknown() {
+        let participants = |json| serde_json::from_value::<Vec<Participant>>(json).unwrap();
+        let some = participants(serde_json::json!([
+            {"user": {"display_name": "Minh"}, "approved": true},
+            {"user": {"display_name": "Lan"}, "approved": false},
+            {"user": {"display_name": "An"}, "approved": true},
+        ]));
+        assert_eq!(approvals(Some(&some)), "Minh, An");
+        assert_eq!(approvals(Some(&some[1..2])), "(none)");
+        assert_eq!(approvals(Some(&[])), "(none)");
+        assert_eq!(approvals(None), "(unknown)");
     }
 }

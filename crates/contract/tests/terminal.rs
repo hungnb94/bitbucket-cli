@@ -24,7 +24,7 @@ fn finish(mut session: PtySession) -> (String, i32) {
     let output = as_utf8(&session.exp_eof().unwrap());
     match session.process().wait().unwrap() {
         WaitStatus::Exited(_, code) => (output, code),
-        other => panic!("unexpected end: {other:?}"),
+        other => panic!("unexpected end: {other:?}, output: {output:?}"),
     }
 }
 

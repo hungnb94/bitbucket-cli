@@ -264,13 +264,17 @@ fn view_prints_details() {
         .as_array_mut()
         .unwrap()
         .push(json!({"display_name": "An", "uuid": "{an}"}));
+    pr["participants"] = json!([
+        {"user": {"display_name": "Minh"}, "approved": true},
+        {"user": {"display_name": "An"}, "approved": false},
+    ]);
     sandbox.api.on(PR, Reply::Json(200, pr)).on(
         DIFFSTAT,
         page(json!([{"lines_added": 10, "lines_removed": 2}, {"lines_added": 1, "lines_removed": 0}])),
     );
     sandbox.run(&["pr", "view", "42"]).assert_ok(concat!(
         "\n  #42  Add login\n  ─────────────────\n",
-        "  Author:     Lan\n  Reviewers:  Minh, An\n  Status:     OPEN      \n",
+        "  Author:     Lan\n  Reviewers:  Minh, An\n  Approved:   Minh\n  Status:     OPEN      \n",
         "  Branch:     feature/login → main\n  Changes:    +11 -2  ·  2 files\n\n",
         "  Description:\n  Line one\n  \n  Line three\n\n",
     ));
@@ -293,7 +297,7 @@ fn view_handles_missing_parts() {
         page(json!([{"lines_added": 1, "lines_removed": 0}])),
     );
     sandbox.run(&["pr", "view", "42"]).assert_ok(&format!(
-        "\n  #42  {}\n  {}\n  Author:     Lan\n  Reviewers:  (none)\n  Status:     OPEN      \n  Branch:     feature/login → main\n  Changes:    +1 -0  ·  1 file\n\n",
+        "\n  #42  {}\n  {}\n  Author:     Lan\n  Reviewers:  (none)\n  Approved:   (unknown)\n  Status:     OPEN      \n  Branch:     feature/login → main\n  Changes:    +1 -0  ·  1 file\n\n",
         "t".repeat(80),
         "─".repeat(60),
     ));

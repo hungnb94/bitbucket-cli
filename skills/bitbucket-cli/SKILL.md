@@ -73,7 +73,7 @@ bitbucket pr list --limit 50         # default: 20
 ### View PR details
 ```bash
 bitbucket pr view 42
-# shows title, state, author, reviewers, changed files
+# shows title, state, author, reviewers, who approved, changed files
 ```
 
 ### Diff

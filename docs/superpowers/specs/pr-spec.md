@@ -94,6 +94,7 @@ Status colors: OPEN = green, MERGED = blue, DECLINED = red.
   ─────────────────────────────────────────────
   Author:     hung
   Reviewers:  minh, an
+  Approved:   minh
   Status:     OPEN
   Branch:     feature/android-update → main
   Changes:    +120 -34  ·  5 files

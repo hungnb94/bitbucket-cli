@@ -19,6 +19,13 @@ impl User {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct Participant {
+    pub user: User,
+    #[serde(default)]
+    pub approved: bool,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct Branch {
     pub name: String,
 }
@@ -39,6 +46,7 @@ pub struct PullRequest {
     pub description: String,
     #[serde(default, deserialize_with = "null_as_default")]
     pub reviewers: Vec<User>,
+    pub participants: Option<Vec<Participant>>,
     pub source: Endpoint,
     pub destination: Endpoint,
 }

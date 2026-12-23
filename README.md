@@ -26,7 +26,7 @@ curl -fsSL https://raw.githubusercontent.com/hungnb94/bitbucket-cli/main/install
 
 ### Coming from npm
 
-The npm package `@hungnb94/bitbucket-cli` stops at 1.2.1. Run the install command above, then remove the npm copy:
+The npm package `@hungnb94/bitbucket-cli` stops at 1.3.0. Run the install command above, then remove the npm copy:
 
 ```bash
 npm uninstall -g @hungnb94/bitbucket-cli
@@ -141,7 +141,8 @@ Options:
 $ bitbucket pr view 42
 ```
 
-Shows PR details including title, state, author, reviewers, and changed files.
+Shows PR details including title, state, author, reviewers, who approved, and changed files.
+`Approved: (none)` means nobody approved yet; `(unknown)` means Bitbucket did not send the approvals.
 
 ### Diff
 
