@@ -368,3 +368,22 @@ fn no_server_means_a_connection_error() {
         .run(&["pr", "list"])
         .assert_fails("✖ Connection failed. Check your network connection.");
 }
+
+#[test]
+fn diff_replaces_bytes_that_are_not_utf8() {
+    let sandbox = Sandbox::new();
+    sandbox.api.on(DIFF, Reply::Bytes(b"+caf\xe9".to_vec()));
+    sandbox
+        .run(&["pr", "diff", "42"])
+        .assert_ok("+caf\u{fffd}\n");
+}
+
+#[test]
+fn a_repeated_flag_keeps_the_last_value() {
+    let sandbox = Sandbox::new();
+    sandbox.api.on(LIST, page(json!([])));
+    sandbox
+        .run(&["pr", "list", "--limit", "5", "--limit", "7"])
+        .assert_ok("  No pull requests found.\n");
+    assert_eq!(sandbox.api.requests()[0].param("pagelen"), Some("7"));
+}

@@ -182,3 +182,21 @@ fn api_url_override_cannot_send_the_token_elsewhere() {
         .run(&["auth", "whoami"])
         .assert_fails("✖ Failed to fetch user info: BITBUCKET_API_URL must look like http://127.0.0.1:<port>/<path>.");
 }
+
+#[test]
+fn logout_reads_a_piped_answer() {
+    for (answer, removed) in [
+        ("y\n", true),
+        ("Yes\n", true),
+        ("n\n", false),
+        ("maybe\n", false),
+        ("\n", false),
+        ("", false),
+    ] {
+        let sandbox = Sandbox::logged_out();
+        sandbox.write_config(SAVED_BY_1_2_1);
+        let outcome = sandbox.run_with_input(&["auth", "logout"], answer);
+        assert_eq!(outcome.code, Some(0));
+        assert_eq!(!sandbox.config_path().exists(), removed, "{answer:?}");
+    }
+}

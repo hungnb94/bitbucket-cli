@@ -11,6 +11,7 @@ const LONGER_THAN_ANY_CLIENT_TIMEOUT: Duration = Duration::from_secs(40);
 pub enum Reply {
     Json(u16, Value),
     Text(String),
+    Bytes(Vec<u8>),
     Redirect(String),
     Hang,
 }
@@ -168,10 +169,15 @@ fn write_reply(mut stream: TcpStream, reply: Reply) {
         Reply::Json(status, value) => (
             status,
             "content-type: application/json".to_owned(),
-            value.to_string(),
+            value.to_string().into_bytes(),
         ),
-        Reply::Text(text) => (200, "content-type: text/plain".to_owned(), text),
-        Reply::Redirect(location) => (302, format!("location: {location}"), String::new()),
+        Reply::Text(text) => (
+            200,
+            "content-type: text/plain".to_owned(),
+            text.into_bytes(),
+        ),
+        Reply::Bytes(bytes) => (200, "content-type: text/plain".to_owned(), bytes),
+        Reply::Redirect(location) => (302, format!("location: {location}"), Vec::new()),
         Reply::Hang => {
             std::thread::sleep(LONGER_THAN_ANY_CLIENT_TIMEOUT);
             return;
@@ -182,5 +188,5 @@ fn write_reply(mut stream: TcpStream, reply: Reply) {
         body.len()
     );
     let _ = stream.write_all(head.as_bytes());
-    let _ = stream.write_all(body.as_bytes());
+    let _ = stream.write_all(&body);
 }

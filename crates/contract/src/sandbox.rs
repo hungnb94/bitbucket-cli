@@ -1,8 +1,9 @@
 use crate::FakeBitbucket;
 use rexpect::session::PtySession;
 use serde_json::{Value, json};
+use std::io::Write;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Command, Output, Stdio};
 use tempfile::TempDir;
 
 const PROMPT_TIMEOUT_MS: u64 = 10_000;
@@ -106,12 +107,21 @@ impl Sandbox {
     }
 
     pub fn run(&self, args: &[&str]) -> Outcome {
-        let output = self.command(args).stdin(Stdio::null()).output().unwrap();
-        Outcome {
-            code: output.status.code(),
-            stdout: String::from_utf8(output.stdout).unwrap(),
-            stderr: String::from_utf8(output.stderr).unwrap(),
-        }
+        outcome(self.command(args).stdin(Stdio::null()).output().unwrap())
+    }
+
+    pub fn run_with_input(&self, args: &[&str], input: &str) -> Outcome {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(input.as_bytes()).unwrap();
+        drop(stdin);
+        outcome(child.wait_with_output().unwrap())
     }
 
     pub fn run_in_terminal(&self, args: &[&str]) -> PtySession {
@@ -142,5 +152,13 @@ impl Sandbox {
             "close_source_branch": false,
             "links": {"html": {"href": format!("https://bitbucket.org/acme/shop/pull-requests/{id}")}}
         })
+    }
+}
+
+fn outcome(output: Output) -> Outcome {
+    Outcome {
+        code: output.status.code(),
+        stdout: String::from_utf8(output.stdout).unwrap(),
+        stderr: String::from_utf8(output.stderr).unwrap(),
     }
 }
