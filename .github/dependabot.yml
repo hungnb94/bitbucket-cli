@@ -6,20 +6,16 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "ci"
-  - package-ecosystem: "npm"
+  - package-ecosystem: "cargo"
     directory: "/"
     schedule:
       interval: "weekly"
-    # Runtime dependency updates ship to users, so they are `fix` (a patch
-    # release); dev dependency updates are `build` and need no release.
+    # Dependencies are compiled into the binary, so updates are `fix`: a patch release.
     commit-message:
       prefix: "fix"
-      prefix-development: "build"
       include: "scope"
-    # Group runtime updates too: each runtime PR needs a version bump, and
-    # separate PRs all bump to the same next version and conflict.
+    # Each update PR needs a version bump. Separate PRs would all bump to the same
+    # next version and conflict, so group them.
     groups:
       dependencies:
-        dependency-type: "production"
-      dev-dependencies:
-        dependency-type: "development"
+        patterns: ["*"]
