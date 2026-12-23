@@ -1,30 +1,53 @@
-# @hungnb94/bitbucket-cli
+# bitbucket-cli
 
-Bitbucket CLI tool for managing pull requests from the terminal. Requires Node.js ≥ 22.
+Bitbucket CLI tool for managing pull requests from the terminal. A single binary for macOS and Linux, on x64 and ARM64.
 
-[![npm version](https://img.shields.io/npm/v/@hungnb94/bitbucket-cli.svg)](https://www.npmjs.com/package/@hungnb94/bitbucket-cli)
+[![Latest release](https://img.shields.io/github/v/release/hungnb94/bitbucket-cli.svg)](https://github.com/hungnb94/bitbucket-cli/releases/latest)
 
 ## Prerequisites
 
-- Node.js ≥ 22
 - An Atlassian API token — create one at https://id.atlassian.com/manage-profile/security/api-tokens
 
 ## Installation
 
-### From npm (recommended)
+### Install or update
 
 ```bash
-npm install -g @hungnb94/bitbucket-cli
+curl -fsSL https://raw.githubusercontent.com/hungnb94/bitbucket-cli/main/install.sh | bash
 ```
+
+The script downloads the latest release, checks its SHA-256 sum, and puts the binary in `~/.bitbucket-cli/bin`. It then adds that folder to the `PATH` in your zsh or bash startup file. Open a new terminal to use it. Run the same command again to update.
+
+Set `PROFILE` to choose the startup file, or to `/dev/null` to change none:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hungnb94/bitbucket-cli/main/install.sh | PROFILE=/dev/null bash
+```
+
+### Coming from npm
+
+The npm package `@hungnb94/bitbucket-cli` stops at 1.2.1. Run the install command above, then remove the npm copy:
+
+```bash
+npm uninstall -g @hungnb94/bitbucket-cli
+```
+
+Commands, flags, and your saved login stay the same.
+
+### Uninstall
+
+```bash
+rm -r ~/.bitbucket-cli
+```
+
+Then delete the line that ends with `# bitbucket-cli` from your shell startup file. Your login stays in `~/.config/bitbucket-cli`; run `bitbucket auth logout` first to remove it.
 
 ### From source
 
 ```bash
 git clone https://github.com/hungnb94/bitbucket-cli.git
 cd bitbucket-cli
-yarn install
-yarn build
-yarn link
+cargo install --locked --path crates/bitbucket
 ```
 
 ## Authentication
@@ -217,20 +240,28 @@ BITBUCKET_API_TOKEN=your-token
 
 Environment variables take precedence over the config file.
 
-## Releasing
+## Development
 
-Every PR into `main` bumps `version` in `package.json` itself:
+| Folder | Content |
+|---|---|
+| `crates/bitbucket` | The CLI: pure logic in `core/`, I/O in `shell/`, commands in `commands/` |
+| `crates/contract` | Tests that run the real binary against a fake Bitbucket, and tests for `install.sh` |
+| `crates/xtask` | Release checks for CI, run with `cargo xtask` |
 
-```console
-$ npm version <patch|minor|major> --no-git-tag-version
+```bash
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 ```
 
-The bump follows the PR title (Conventional Commits): `feat` is minor, `fix`/`perf`/`refactor`/`revert` is patch, `!` or a `BREAKING CHANGE:` footer is major, and `docs`/`chore`/`ci`/`test`/`style`/`build` need no bump. Dependabot titles runtime dependency updates `fix(deps)`, so bump the patch version on its branch before merging. Add the `skip-release` label to merge a releasing type without a release.
+## Releasing
+
+Every PR into `main` sets `version` under `[workspace.package]` in `Cargo.toml` itself. Run `cargo check` after that, and commit `Cargo.lock` too.
+
+The bump follows the PR title (Conventional Commits): `feat` is minor, `fix`/`perf`/`refactor`/`revert` is patch, `!` or a `BREAKING CHANGE:` footer is major, and `docs`/`chore`/`ci`/`test`/`style`/`build` need no bump. Dependabot titles dependency updates `fix(deps)`, so bump the patch version on its branch before merging. Add the `skip-release` label to merge a releasing type without a release.
 
 GitHub Actions checks this:
 
-- **CI** runs tests and the build on Node 22 and 24.
+- **CI** runs lint and unit tests, then builds and tests the binary on macOS and Linux, on x64 and ARM64.
 - **Version Check** compares the PR's version with the latest release and posts the suggested bump as a PR comment.
-- **Release** runs on every push to `main`. When the `package.json` version is not on npm yet, it publishes it, tags it, and creates a GitHub Release. Run it by hand from the Actions tab to retry a failed release. It fails when a `feat`/`fix`/`perf`/`refactor`/`revert` change reached `main` after the current version was set, for example when two PRs bumped to the same version, and prints the bump to make in a follow-up PR.
-
-Publishing uses npm [trusted publishing](https://docs.npmjs.com/trusted-publishers), so no npm token is stored in the repository.
+- **Release** runs on every push to `main`. When the `Cargo.toml` version is not released yet, it builds the four binaries, tags the commit, and publishes a GitHub Release once all files are attached. Run it by hand from the Actions tab to retry a failed release. It fails when a `feat`/`fix`/`perf`/`refactor`/`revert` change reached `main` after the current version was set, for example when two PRs bumped to the same version, and prints the bump to make in a follow-up PR.

@@ -10,84 +10,14 @@ Implements the `bitbucket pr` command group: `create`, `list`, `view`, `diff`, `
 
 ## Project Structure
 
-```
-src/
-├── commands/
-│   ├── auth.ts           # (existing)
-│   └── pr/
-│       ├── index.ts      # createPrCommand(), registers all pr subcommands
-│       ├── helpers.ts    # requireAuth, getContext, parseId
-│       ├── approve.ts, comment.ts, create.ts, decline.ts
-│       ├── diff.ts, list.ts, view.ts
-│       └── update.ts     # pr update subcommand
-├── pr/
-│   ├── index.ts          # re-export public API
-│   ├── remote.ts         # parse git remote origin → { workspace, repo }; branch helpers
-│   ├── format.ts         # table, diff highlighting, pr view layout
-│   ├── types.ts          # PullRequest type
-│   └── update.ts         # UpdatePatch type, diffFields
-├── api/
-│   ├── client.ts         # buildClient, withRetry
-│   └── pr.ts             # PR API methods
-└── index.ts              # addCommand(createPrCommand())
-```
+- `crates/bitbucket/src/commands/pr/`: `read.rs` (list, view, diff), `react.rs` (approve, decline, comment), `create.rs`, `update.rs`, `reviewers.rs`
+- `crates/bitbucket/src/shell/api.rs`: `PullRequests`, the pull request API of one repository
+- `crates/bitbucket/src/shell/git.rs`: remote URL, current branch, default target
+- `crates/bitbucket/src/core/`: formatting, reviewer merging, change detection, URL parsing
 
----
-
-## Module Interface
-
-### `src/pr/remote.ts`
-
-```ts
-export type RepoContext = { workspace: string; repo: string }
-
-export function getRepoContext(): RepoContext
-// Runs `git remote get-url origin`, parses HTTPS and SSH Bitbucket URLs.
-// Throws with a descriptive message if:
-//   - not a git repo / no remote origin
-//   - remote is not a Bitbucket URL
-
-export function getCurrentBranch(): string
-// Runs `git branch --show-current`
-// Throws if not a git repo or in detached HEAD state
-
-export function detectDefaultTarget(): string
-// Tries `main` first, falls back to `master`
-// Throws if neither exists (user must pass --target)
-```
-
-Supported URL formats:
+Supported remote URLs:
 - `https://bitbucket.org/workspace/repo.git`
-- `git@bitbucket.org:workspace/repo.git`
-
-### `src/pr/format.ts`
-
-```ts
-export function formatPrList(prs: PullRequest[]): string
-export function formatPrView(pr: PullRequest): string
-export function formatDiff(diff: string): string
-```
-
-### `src/api/bitbucket.ts` — new PR methods
-
-```ts
-createPullRequest(
-  workspace: string,
-  repo: string,
-  title: string,
-  sourceBranch: string,
-  targetBranch: string,
-  description?: string
-): Promise<{ id: number; links: { html: { href: string } } }>
-// Calls POST /2.0/repositories/{workspace}/{repo}/pullrequests
-
-listPullRequests(workspace: string, repo: string, state: string, limit: number): Promise<PullRequest[]>
-getPullRequest(workspace: string, repo: string, id: number): Promise<PullRequest>
-getPullRequestDiff(workspace: string, repo: string, id: number): Promise<string>
-approvePullRequest(workspace: string, repo: string, id: number): Promise<void>
-declinePullRequest(workspace: string, repo: string, id: number): Promise<void>
-postComment(workspace: string, repo: string, id: number, message: string, inline?: { path: string; line: number }): Promise<void>
-```
+- `git@bitbucket.org:workspace/repo.git`, also with a host alias such as `git@work.bitbucket.org:`
 
 ---
 
@@ -248,7 +178,7 @@ Run with flags to update, e.g.:
 
 | Scenario | Behavior |
 |----------|----------|
-| `--title` not provided | Commander reports missing required option automatically |
+| `--title` not provided | Usage error + exit(1) |
 | Detached HEAD / not in git repo | `✗ Could not detect current branch. Are you in a git repo?` + exit(1) |
 | `--target` omitted and no `main`/`master` found | `✗ Could not detect default target branch. Use --target <branch>.` + exit(1) |
 | Source branch == target branch | `✗ Source and target branch must be different.` + exit(1) |
@@ -270,11 +200,9 @@ Run with flags to update, e.g.:
 
 ## Tests
 
-- `tests/pr/remote.test.ts` — HTTPS and SSH URL parsing, invalid URL, non-Bitbucket remote; `getCurrentBranch()` (normal, detached HEAD); `detectDefaultTarget()` (main exists, master fallback, neither found)
-- `tests/pr/format.test.ts` — `formatPrList()` correct columns and colors, `formatDiff()` +/- line colors
-- `tests/pr/update.test.ts` — `diffFields` (field-by-field change detection, empty patch, clear description)
-- `tests/api/bitbucket-pr.test.ts` — mocked axios for each API method; `createPullRequest()` (success, 409 conflict); `updatePullRequest()` (success, 404); general and inline comment
-- `tests/commands/pr.test.ts` — happy path per subcommand; happy path with `--yes`; not-logged-in guard; source == target; invalid arg guards; `pr update` suggest/non-interactive/confirm/cancelled/nothing-to-update/validation modes
+- Unit tests sit next to the pure functions in `crates/bitbucket/src/core/`
+- `crates/contract/tests/pr_read.rs`, `pr_write.rs`: every command against a fake Bitbucket, with the requests it sends
+- `crates/contract/tests/terminal.rs`: confirmation prompts, change summaries, colors
 
 ---
 

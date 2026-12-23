@@ -1,6 +1,6 @@
 # Auth Feature — Spec
 
-**Last updated:** 2026-05-30  
+**Last updated:** 2026-12-23  
 **Status:** Implemented  
 **Branch:** w2/feature/auth
 
@@ -8,7 +8,7 @@
 
 ## Overview
 
-Authentication module for the Bitbucket CLI. Supports login via Atlassian API token (App Passwords deprecated and removed July 28, 2026), logout, and `whoami`. Credentials stored locally via `conf` library with environment variable override for CI use.
+Authentication module for the Bitbucket CLI. Supports login via Atlassian API token (App Passwords deprecated and removed July 28, 2026), logout, and `whoami`. Credentials stored in a local JSON file with environment variable override for CI use.
 
 Auth uses **HTTP Basic Auth** (`email:apiToken` base64-encoded) for all API calls — both credential validation (`/user` endpoint) and the general HTTP client.
 
@@ -26,27 +26,14 @@ bitbucket auth whoami                                          # prints current 
 
 ## Data Model
 
-```ts
-// src/auth/config.ts
+```rust
+// crates/bitbucket/src/shell/config.rs
+pub struct Credentials { pub email: String, pub api_token: String }
 
-type Credentials = {
-  email: string
-  apiToken: string
-}
-
-type AuthState =
-  | { source: 'env';  credentials: Credentials }
-  | { source: 'file'; credentials: Credentials }
-  | { source: 'none' }
-```
-
-```ts
-// src/auth/credentials.ts
-
-type UserInfo = {
-  username: string
-  displayName: string
-  accountId: string
+pub enum AuthState {
+    Environment(Credentials),
+    File(Credentials),
+    LoggedOut,
 }
 ```
 
@@ -71,63 +58,20 @@ Environment variable override (takes precedence over config file, for CI):
 
 ## Project Structure
 
-```
-src/
-├── commands/
-│   └── auth.ts           # commander subcommands: login, logout, whoami
-├── auth/
-│   ├── index.ts          # public API export
-│   ├── credentials.ts    # validate credentials against Bitbucket API (/user endpoint)
-│   └── config.ts         # read/write config via conf library; AuthState logic
-└── api/
-    └── bitbucket.ts      # HTTP client — uses Basic Auth via buildBasicAuth()
-```
-
----
-
-## Module Interface
-
-```ts
-// src/auth/config.ts
-export function getAuthState(): AuthState
-export function getCredentials(): Credentials | null   // thin wrapper over getAuthState()
-export function saveCredentials(creds: Credentials): void
-export function clearCredentials(): void
-export function getConfigPath(): string
-
-// src/auth/credentials.ts
-export function buildBasicAuth(email: string, apiToken: string): string
-export async function validateCredentials(creds: { email: string; apiToken: string }): Promise<UserInfo>
-
-// src/auth/index.ts — re-exports everything above
-export type { Credentials, AuthState, UserInfo }
-```
+- `crates/bitbucket/src/commands/auth.rs`: login, logout, whoami, and `require_login()` for other commands
+- `crates/bitbucket/src/shell/config.rs`: `AuthState::load()`, `save()`, `remove()`
+- `crates/bitbucket/src/shell/api.rs`: `fetch_account()` calls `GET /user`
+- `crates/bitbucket/src/shell/http.rs`: adds the Basic Auth header to every request
 
 ---
 
 ## Auth State
 
-`getAuthState()` is the single source of truth for credential resolution:
+`AuthState::load()` is the single source of truth for credential resolution:
 
-- Returns `source: 'env'` if both `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN` are set.
-- Returns `source: 'file'` if credentials exist in the config file store.
-- Returns `source: 'none'` if neither source has credentials.
-
-All auth commands use `getAuthState()` directly to make decisions based on credential source.
-
----
-
-## HTTP Basic Auth
-
-```ts
-function buildBasicAuth(email: string, apiToken: string): string {
-  return 'Basic ' + Buffer.from(`${email}:${apiToken}`).toString('base64')
-}
-```
-
-Used in:
-- `validateCredentials()` — `GET /user` call during login and `whoami`
-- `createClient()` in `src/api/bitbucket.ts` — all other API calls
+- `Environment` if both `BITBUCKET_EMAIL` and `BITBUCKET_API_TOKEN` are set.
+- `File` if the config file has both values.
+- `LoggedOut` otherwise.
 
 ---
 
@@ -189,13 +133,13 @@ $ bitbucket auth login --email user@example.com --token <api-token>
 
 ```
 auth login
-  ├── source === 'env'  → error + exit(1)
-  ├── source === 'file' → no --yes: confirm re-authenticate → no: exit / yes: login flow
+  ├── Environment → error + exit(1)
+  ├── File → no --yes: confirm re-authenticate → no: exit / yes: login flow
   │                     → with --yes: skip confirm, proceed to login flow
-  └── source === 'none' → login flow
+  └── LoggedOut → login flow
         ├── --email + --token both set → skip guide + prompts, validate immediately
         ├── only one of --email/--token set → error + exit(1)
-        └── neither set → printLoginGuide(), interactive prompts
+        └── neither set → login guide, interactive prompts
 ```
 
 - **Env vars set:** `✗ Credentials are set via environment variables (BITBUCKET_EMAIL, BITBUCKET_API_TOKEN). Unset them to use auth login.`
@@ -228,9 +172,9 @@ Non-interactive: `bitbucket auth logout --yes`
 
 ```
 auth logout
-  ├── source === 'none' → error + exit(1)
-  ├── source === 'env'  → error + exit(1)
-  └── source === 'file' → confirm + clearCredentials()
+  ├── LoggedOut → error + exit(1)
+  ├── Environment → error + exit(1)
+  └── File → confirm + remove file
 ```
 
 - **Not logged in:** `✗ Not logged in.`
@@ -281,19 +225,6 @@ If not logged in:
 
 ## Tests
 
-- `tests/auth/config.test.ts` — `getAuthState()`, `getCredentials()`, `saveCredentials()`, `clearCredentials()`; uses `email` (not `username`); no workspace/repo assertions
-- `tests/auth/credentials.test.ts` — `mockCreds` uses `{ email, apiToken }`; Authorization header asserted as `Basic <base64>`; all error-path tests (401, 403, timeout + retry)
-- `tests/commands/auth.test.ts` — login/logout/whoami flows; edge case guards (env vars, already-logged-in re-auth); no workspace/repo prompt interactions
-
----
-
-## Dependencies
-
-| Package | Version | Role |
-|---|---|---|
-| `commander` | v15 | CLI framework — subcommand definitions |
-| `@inquirer/prompts` | v8 | Interactive prompts (input, password, confirm) |
-| `ora` | v9 | Spinner for async operations |
-| `conf` | v15 | Config file storage with typed schema |
-| `axios` | current | HTTP client for Bitbucket API calls |
-| `chalk` | current | Terminal color output |
+- `crates/contract/tests/auth.rs`: every auth command against a fake Bitbucket, the 1.x config file, file mode 600, error messages
+- `crates/contract/tests/terminal.rs`: prompts, the hidden token, and Ctrl+C in a pseudo-terminal
+- `crates/contract/tests/timeouts.rs`: one retry after a timeout
