@@ -125,6 +125,21 @@ jobs:
           fi
           gh release edit "$VERSION" --draft=false --latest
 
+  # A separate run, because a queued macOS job in this one would hold the release
+  # concurrency group and delay the next release.
+  mac-test:
+    name: Start Mac Test
+    needs: [version, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Test the published macOS binaries
+        run: gh workflow run mac-test.yml --repo "$GITHUB_REPOSITORY" --ref "$VERSION" --field version="$VERSION"
+
   guard:
     name: Find Unreleased Changes
     needs: [version, publish]
