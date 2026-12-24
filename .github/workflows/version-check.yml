@@ -1,13 +1,12 @@
 name: Version Check
 
-# Developers bump `version` in package.json inside their PR. This gate checks that
+# Developers bump `version` in Cargo.toml inside their PR. This gate checks that
 # bump against the latest release and keeps one sticky PR comment with the
 # suggested bump.
 #
 # pull_request_target runs the base-branch copy of this workflow and script, so it
 # can comment on fork PRs. The PR head is never checked out or executed: only its
-# version file (package.json, or Cargo.toml when there is none) is read as data
-# with `git show`.
+# Cargo.toml is read as data with `git show`.
 
 on:
   pull_request_target:
@@ -40,20 +39,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-
-      - name: Extract the PR version file
+      - name: Extract the PR Cargo.toml
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           git fetch --no-tags origin "refs/pull/${PR_NUMBER}/head"
           mkdir -p "$RUNNER_TEMP/pr"
-          manifest=package.json
-          git cat-file -e "FETCH_HEAD:${manifest}" 2>/dev/null || manifest=Cargo.toml
-          git show "FETCH_HEAD:${manifest}" > "$RUNNER_TEMP/pr/${manifest}"
+          git show "FETCH_HEAD:Cargo.toml" > "$RUNNER_TEMP/pr/Cargo.toml"
 
       - name: Check version bump
         id: check
@@ -63,9 +55,8 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
         run: |
-          node scripts/version-check.mjs \
-            --base-root . \
-            --pr-root "$RUNNER_TEMP/pr" \
+          cargo xtask version-check \
+            --pr-manifest "$RUNNER_TEMP/pr/Cargo.toml" \
             --report-file "$RUNNER_TEMP/version-report.md"
 
       - name: Update sticky PR comment

@@ -14,41 +14,35 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Test and Build (Node ${{ matrix.node }})
+  lint:
+    name: Lint and Unit Test
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['22', '24']
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ matrix.node }}
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
 
-      - name: Enable Corepack
-        run: corepack enable
+      - name: Check formatting
+        run: cargo fmt --check
 
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+      - name: Run clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
-      - name: Run tests
-        run: yarn test
+      - name: Run unit tests
+        run: cargo test --locked --workspace --exclude contract
 
-      - name: Build
-        run: yarn build
+      - name: Lint the installer
+        run: shellcheck install.sh
 
-      - name: Smoke test the CLI
-        run: node dist/index.js --help
+  build:
+    name: Build
+    uses: ./.github/workflows/build.yml
 
-      - name: Run contract tests against the built CLI
-        env:
-          BITBUCKET_BIN: ${{ github.workspace }}/dist/index.js
-        run: cargo test --locked -p contract
-
-      - name: Check the published package contents
-        run: npm pack --dry-run
+  # Not a required check: a missing macOS runner must not block a merge.
+  mac-test:
+    name: Mac Test
+    needs: build
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/mac-test.yml

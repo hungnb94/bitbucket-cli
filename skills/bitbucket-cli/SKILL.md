@@ -1,7 +1,7 @@
 ---
 name: bitbucket-cli
 description: >
-  Complete guide for using the @hungnb94/bitbucket-cli tool to manage Bitbucket pull requests from the terminal.
+  Complete guide for using the bitbucket CLI (hungnb94/bitbucket-cli) to manage Bitbucket pull requests from the terminal.
   Use this skill whenever the user asks about: creating PRs, listing/viewing/approving/declining/merging PRs,
   updating PRs (title, description), posting comments, diffing changes,
   authenticating with Bitbucket, or any `bitbucket` CLI command.
@@ -12,17 +12,19 @@ description: >
   even if they don't explicitly ask for the bitbucket-cli tool.
 ---
 
-# @hungnb94/bitbucket-cli
+# bitbucket CLI
 
-A CLI tool to manage Bitbucket pull requests from the terminal. Requires Node.js ≥ 22.
+A CLI tool to manage Bitbucket pull requests from the terminal. One binary for macOS and Linux; it does not need Node.js.
 
-[![npm version](https://img.shields.io/npm/v/@hungnb94/bitbucket-cli.svg)](https://www.npmjs.com/package/@hungnb94/bitbucket-cli)
-
-## Install
+## Install or update
 
 ```bash
-npm install -g @hungnb94/bitbucket-cli
+curl -fsSL https://raw.githubusercontent.com/hungnb94/bitbucket-cli/main/install.sh | bash
 ```
+
+Open a new terminal afterwards. In a shell that does not read the startup file, call `~/.bitbucket-cli/bin/bitbucket`.
+
+If `bitbucket --version` still prints 1.x, an older npm copy comes first in the `PATH`: `npm uninstall -g @hungnb94/bitbucket-cli`.
 
 ## Authentication
 

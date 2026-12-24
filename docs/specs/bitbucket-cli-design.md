@@ -4,62 +4,45 @@
 
 ## Overview
 
-A TypeScript/Node.js CLI tool that connects to Bitbucket Cloud. Supports full PR workflow from the terminal — list, view, diff, approve, decline, comment, create, update.
+A Rust CLI tool that connects to Bitbucket Cloud. Supports full PR workflow from the terminal — list, view, diff, approve, decline, comment, create, update.
 
 ---
 
 ## Tech Stack
 
-| Tool | Purpose |
+| Crate | Purpose |
 |------|---------|
-| TypeScript + `tsup` | Language & build |
-| `commander` | CLI framework (subcommands, flags, help) |
-| `axios` | HTTP client for Bitbucket REST API |
-| `chalk` | Terminal color output |
-| `conf` | Config persistence at `~/.config/bitbucket-cli/` |
-| `ora` | Loading spinners |
+| `clap` | Subcommands, flags, help |
+| `ureq` | Blocking HTTP client for the Bitbucket REST API |
+| `serde`, `serde_json` | API types and the config file |
+| `inquire` | Confirm, text, and masked password prompts |
+| `indicatif` | Spinner on stderr |
+| `jiff` | Relative times in `pr list` |
+
+The CLI ships as one static binary per platform through GitHub Releases. `install.sh` downloads it.
 
 ---
 
 ## Project Structure
 
 ```
-bitbucket-cli/
-├── src/
-│   ├── index.ts              # entry point, CLI router
-│   ├── commands/
-│   │   ├── auth.ts           # login, logout, whoami
-│   │   └── pr/
-│   │       ├── index.ts      # createPrCommand(), registers all pr subcommands
-│   │       ├── helpers.ts    # requireAuth, getContext, parseId
-│   │       ├── approve.ts
-│   │       ├── comment.ts
-│   │       ├── create.ts
-│   │       ├── decline.ts
-│   │       ├── diff.ts
-│   │       ├── list.ts
-│   │       ├── update.ts
-│   │       └── view.ts
-│   ├── api/
-│   │   ├── client.ts         # buildClient, withRetry, throwApiError
-│   │   ├── pr.ts             # Bitbucket PR REST API methods
-│   │   ├── reviewers.ts      # getDefaultReviewers (effective default reviewers, paginated)
-│   │   └── users.ts          # getCurrentUser
-│   ├── auth/
-│   │   ├── index.ts          # re-export public API
-│   │   ├── config.ts         # read/write ~/.config/bitbucket-cli/config.json
-│   │   └── credentials.ts    # validate credentials against Bitbucket API
-│   └── pr/
-│       ├── index.ts          # re-export public API
-│       ├── remote.ts         # parse git remote origin → { workspace, repo }
-│       ├── format.ts         # table, diff highlighting, pr view layout
-│       ├── types.ts          # PullRequest type
-│       ├── reviewers.ts      # ReviewerRef, parseReviewerId, mergeReviewers
-│       ├── reviewerResolver.ts # ReviewerResolver: explicit + default reviewers, minus author
-│       └── update.ts         # UpdatePatch/UpdateInput types, field diff
-├── package.json
-├── tsconfig.json
-└── README.md
+crates/
+├── bitbucket/src/
+│   ├── main.rs, cli.rs       # entry point, flags, exit codes
+│   ├── core/                 # pure functions, no I/O
+│   │   ├── create.rs         # choose source and target branch
+│   │   ├── format.rs         # table, view layout, diff colors
+│   │   ├── js_compat.rs      # number and UTF-16 rules kept from 1.x
+│   │   ├── pull_request.rs   # API types
+│   │   ├── remote_url.rs     # git remote URL → { workspace, repo }
+│   │   ├── reviewers.rs      # parse, merge, compare reviewers
+│   │   ├── style.rs          # ANSI colors
+│   │   └── update.rs         # field changes and their summary
+│   ├── shell/                # I/O: api, http, config, git, prompt, output
+│   └── commands/             # auth, pr/{read,react,create,update,reviewers}
+├── contract/                 # runs the real binary against a fake Bitbucket
+└── xtask/                    # version-check and release-guard for CI
+install.sh
 ```
 
 ---
@@ -68,7 +51,7 @@ bitbucket-cli/
 
 ### Config storage
 
-Credentials saved to `~/.config/bitbucket-cli/config.json` via the `conf` library:
+Credentials saved to `~/.config/bitbucket-cli/config.json`, in the same format as 1.x:
 
 ```json
 {

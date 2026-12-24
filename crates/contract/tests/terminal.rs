@@ -24,7 +24,7 @@ fn finish(mut session: PtySession) -> (String, i32) {
     let output = as_utf8(&session.exp_eof().unwrap());
     match session.process().wait().unwrap() {
         WaitStatus::Exited(_, code) => (output, code),
-        other => panic!("unexpected end: {other:?}"),
+        other => panic!("unexpected end: {other:?}, output: {output:?}"),
     }
 }
 
@@ -187,4 +187,14 @@ fn colors_appear_in_a_terminal() {
     let (output, _) = finish(sandbox.run_in_terminal(&["pr", "diff", "42"]));
     let expected = "+++ b\r\n\u{1b}[36m@@ -1 +1 @@\u{1b}[39m\r\n\u{1b}[31m-x\u{1b}[39m\r\n\u{1b}[32m+y\u{1b}[39m";
     assert!(output.contains(expected), "{output:?}");
+}
+
+#[test]
+fn ctrl_c_at_login_fails_and_saves_nothing() {
+    let sandbox = Sandbox::logged_out();
+    let mut session = sandbox.run_in_terminal(&["auth", "login"]);
+    expect(&mut session, "Email:");
+    session.send_control('c').unwrap();
+    assert_eq!(finish(session).1, 1);
+    assert!(!sandbox.config_path().exists());
 }

@@ -1,8 +1,10 @@
 use crate::FakeBitbucket;
 use rexpect::session::PtySession;
 use serde_json::{Value, json};
-use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::sync::OnceLock;
 use tempfile::TempDir;
 
 const PROMPT_TIMEOUT_MS: u64 = 10_000;
@@ -93,8 +95,7 @@ impl Sandbox {
     }
 
     fn command(&self, args: &[&str]) -> Command {
-        let binary = std::env::var("BITBUCKET_BIN").expect("set BITBUCKET_BIN to the CLI to test");
-        let mut command = Command::new(binary);
+        let mut command = Command::new(cli_binary());
         command
             .args(args)
             .current_dir(self.repo.path())
@@ -106,12 +107,21 @@ impl Sandbox {
     }
 
     pub fn run(&self, args: &[&str]) -> Outcome {
-        let output = self.command(args).stdin(Stdio::null()).output().unwrap();
-        Outcome {
-            code: output.status.code(),
-            stdout: String::from_utf8(output.stdout).unwrap(),
-            stderr: String::from_utf8(output.stderr).unwrap(),
-        }
+        outcome(self.command(args).stdin(Stdio::null()).output().unwrap())
+    }
+
+    pub fn run_with_input(&self, args: &[&str], input: &str) -> Outcome {
+        let mut child = self
+            .command(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(input.as_bytes()).unwrap();
+        drop(stdin);
+        outcome(child.wait_with_output().unwrap())
     }
 
     pub fn run_in_terminal(&self, args: &[&str]) -> PtySession {
@@ -143,4 +153,35 @@ impl Sandbox {
             "links": {"html": {"href": format!("https://bitbucket.org/acme/shop/pull-requests/{id}")}}
         })
     }
+}
+
+fn outcome(output: Output) -> Outcome {
+    Outcome {
+        code: output.status.code(),
+        stdout: String::from_utf8(output.stdout).unwrap(),
+        stderr: String::from_utf8(output.stderr).unwrap(),
+    }
+}
+
+/// `BITBUCKET_BIN`, or a fresh debug build of this workspace.
+pub fn cli_binary() -> &'static Path {
+    static BINARY: OnceLock<PathBuf> = OnceLock::new();
+    BINARY.get_or_init(|| {
+        if let Some(path) = std::env::var_os("BITBUCKET_BIN") {
+            return path.into();
+        }
+        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let status = Command::new(env!("CARGO"))
+            .args(["build", "--quiet", "--package", "bitbucket"])
+            .current_dir(&workspace)
+            .status()
+            .unwrap();
+        assert!(
+            status.success(),
+            "the CLI must build before it can be tested"
+        );
+        let target = std::env::var_os("CARGO_TARGET_DIR")
+            .map_or_else(|| workspace.join("target"), PathBuf::from);
+        target.join("debug/bitbucket").canonicalize().unwrap()
+    })
 }
