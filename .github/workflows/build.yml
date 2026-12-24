@@ -58,7 +58,10 @@ jobs:
       - name: Build for macOS
         if: matrix.cross
         run: |
-          docker run --rm --volume "$PWD:/io" --workdir /io "$ZIGBUILD_IMAGE" \
+          # Zig targets macOS 13 by default, which would drop Macs that Rust supports.
+          deployment_target="$(rustc --print deployment-target --target "$TARGET")"
+          docker run --rm --volume "$PWD:/io" --workdir /io \
+            --env "$deployment_target" "$ZIGBUILD_IMAGE" \
             cargo zigbuild --release --locked --package bitbucket --target "$TARGET"
 
       - name: Build for Linux
