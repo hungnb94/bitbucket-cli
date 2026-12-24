@@ -1,7 +1,9 @@
 name: Build
 
-# Builds and tests the four binaries that install.sh downloads. CI and Release
-# share it, so a release only ships what a pull request already built.
+# Builds the four binaries that install.sh downloads. CI and Release share it, so
+# a release is built the same way as a pull request. The macOS binaries are
+# cross-compiled on Linux because hosted macOS runners can be unavailable for
+# hours; mac-test.yml runs them on real Macs without blocking anything.
 
 on:
   workflow_call:
@@ -23,15 +25,19 @@ jobs:
       matrix:
         include:
           - target: aarch64-apple-darwin
-            runner: macos-15
+            runner: ubuntu-24.04
+            cross: true
           - target: x86_64-apple-darwin
-            runner: macos-15-intel
+            runner: ubuntu-24.04
+            cross: true
           - target: aarch64-unknown-linux-musl
             runner: ubuntu-24.04-arm
           - target: x86_64-unknown-linux-musl
             runner: ubuntu-24.04
     env:
       TARGET: ${{ matrix.target }}
+      # cargo-zigbuild 0.25.1, which bundles the macOS SDK.
+      ZIGBUILD_IMAGE: messense/cargo-zigbuild@sha256:e98041d7748fa23021dc2ceabd710cf86548bdec7e934da7cc6c152f15566e69
       BITBUCKET_BIN: ${{ github.workspace }}/target/${{ matrix.target }}/release/bitbucket
     steps:
       - name: Checkout repository
@@ -40,19 +46,27 @@ jobs:
           ref: ${{ inputs.ref }}
 
       - name: Install the Rust target
+        if: ${{ !matrix.cross }}
         run: rustup toolchain install stable --profile minimal --target "$TARGET"
 
       - name: Install the musl C compiler
-        if: runner.os == 'Linux'
+        if: ${{ !matrix.cross }}
         run: |
           sudo apt-get update
           sudo apt-get install --yes musl-tools
 
-      - name: Build
+      - name: Build for macOS
+        if: matrix.cross
+        run: |
+          docker run --rm --volume "$PWD:/io" --workdir /io "$ZIGBUILD_IMAGE" \
+            cargo zigbuild --release --locked --package bitbucket --target "$TARGET"
+
+      - name: Build for Linux
+        if: ${{ !matrix.cross }}
         run: cargo build --release --locked --package bitbucket --target "$TARGET"
 
       - name: Check that the Linux binary needs no system libraries
-        if: runner.os == 'Linux'
+        if: ${{ !matrix.cross }}
         run: |
           if readelf --dynamic "$BITBUCKET_BIN" | grep NEEDED; then
             echo "The binary is not static."
@@ -60,6 +74,7 @@ jobs:
           fi
 
       - name: Run contract and installer tests against this binary
+        if: ${{ !matrix.cross }}
         run: cargo test --locked --package contract --no-fail-fast
 
       - name: Name the binary for the release

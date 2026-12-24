@@ -39,3 +39,10 @@ jobs:
   build:
     name: Build
     uses: ./.github/workflows/build.yml
+
+  # Not a required check: a missing macOS runner must not block a merge.
+  mac-test:
+    name: Mac Test
+    needs: build
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/mac-test.yml
