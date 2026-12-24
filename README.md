@@ -264,5 +264,5 @@ The bump follows the PR title (Conventional Commits): `feat` is minor, `fix`/`pe
 GitHub Actions checks this:
 
 - **CI** runs lint and unit tests, then builds and tests the binary on macOS and Linux, on x64 and ARM64.
-- **Version Check** compares the PR's version with the latest release and posts the suggested bump as a PR comment.
+- **Version Check** checks that the PR title follows Conventional Commits and compares the PR's version with the latest release. The run summary shows the result and the suggested bump.
 - **Release** runs on every push to `main`. When the `Cargo.toml` version is not released yet, it builds the four binaries, tags the commit, and publishes a GitHub Release once all files are attached. Run it by hand from the Actions tab to retry a failed release. It fails when a `feat`/`fix`/`perf`/`refactor`/`revert` change reached `main` after the current version was set, for example when two PRs bumped to the same version, and prints the bump to make in a follow-up PR.
